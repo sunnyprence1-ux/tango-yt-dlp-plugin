@@ -687,10 +687,17 @@ def split_video(path, destination, limit):
 
 
 class Dashboard(BaseHTTPRequestHandler):
-    def allowed(self):
-        return self.headers.get("Host") in {
-            f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}",
-        }
+    def request_origins(self):
+        port = self.server.server_port
+        host = self.headers.get("Host")
+        local = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        proxy = getattr(self.server, "public_origin", "")
+        origins = set()
+        if host in local:
+            origins.add(f"http://{host}")
+        if proxy and (host in local or host == urlsplit(proxy).netloc):
+            origins.add(proxy)
+        return origins
 
     def reply(self, status, payload, content_type="application/json", cache="no-store"):
         body = json.dumps(payload).encode() if content_type == "application/json" else payload
@@ -706,7 +713,7 @@ class Dashboard(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
-        if not self.allowed():
+        if not self.request_origins():
             self.send_error(403)
             return
         request = urlsplit(self.path)
@@ -757,9 +764,9 @@ class Dashboard(BaseHTTPRequestHandler):
                 pass
 
     def do_POST(self):
-        if (not self.allowed() or self.headers.get("Origin") != "http://" + self.headers["Host"]
+        if (self.headers.get("Origin") not in self.request_origins()
                 or self.headers.get_content_type() != "application/json"):
-            self.send_error(403)
+            self.reply(403, {"error": "Request refused. For HTTPS access, configure the recorder's public origin."})
             return
         recorder = self.server.recorder
         try:
@@ -817,7 +824,23 @@ def main():
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--directory", type=Path, default=ROOT / "recordings")
     parser.add_argument("--interval", type=int, default=30)
+    parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
+                        help="Allowed HTTPS origin of an authenticated reverse proxy")
     args = parser.parse_args()
+    public_origin = args.public_origin.rstrip("/")
+    if public_origin:
+        try:
+            url = urlsplit(public_origin)
+            valid = (
+                url.scheme == "https" and bool(url.hostname) and not url.username
+                and not url.password and not url.path and not url.query and not url.fragment
+                and public_origin == f"https://{url.netloc}"
+            )
+            _ = url.port
+        except ValueError:
+            valid = False
+        if not valid:
+            parser.error("--public-origin must be an HTTPS origin without a path")
     if args.interval < 1:
         parser.error("--interval must be positive")
     missing = [program for program in ("ffmpeg", "ffprobe", "curl") if not shutil.which(program)]
@@ -836,6 +859,7 @@ def main():
         recorder = Recorder(args.directory, args.interval)
         with ThreadingHTTPServer(("127.0.0.1", args.port), Dashboard) as server:
             server.recorder = recorder
+            server.public_origin = public_origin
             with recorder.lock:
                 for profile in list(recorder.state["profiles"].values()):
                     if profile["enabled"]:

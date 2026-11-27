@@ -122,6 +122,16 @@ function updateSettings(settings) {
   showSettingsFields();
 }
 
+async function apiResponse(response) {
+  if (!response.headers.get('Content-Type')?.includes('application/json')) {
+    throw Error('The server returned an unexpected response (HTTP ' + response.status
+      + '). If you use an HTTPS proxy, check its login and API forwarding.');
+  }
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Dashboard request failed.');
+  return result;
+}
+
 async function telegramAction(url, data) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
@@ -130,9 +140,7 @@ async function telegramAction(url, data) {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(data), signal: controller.signal,
     });
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error);
-    return result;
+    return await apiResponse(response);
   } catch (error) {
     if (controller.signal.aborted) throw Error('The dashboard did not receive a response. Checking the login status…');
     throw error;
@@ -262,9 +270,7 @@ async function dashboardRequest(path, options = {}, timeout = 8000) {
     if (path.startsWith('live') && response.status === 404) {
       throw Error('The live catalog will be available after the recorder restarts.');
     }
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error || 'Dashboard request failed.');
-    return result;
+    return await apiResponse(response);
   } catch (error) {
     if (controller.signal.aborted) throw Error('The dashboard did not respond. Check Profiles before trying again.');
     throw error;

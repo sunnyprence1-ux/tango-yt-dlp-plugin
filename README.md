@@ -43,6 +43,21 @@ The dashboard listens on the device's loopback address. Use `--port` to
 change the port, `--directory` to change the recordings directory from
 `recordings/`, or `--interval` to change the profile check interval in seconds.
 
+### Access through an HTTPS reverse proxy
+
+Keep the recorder on loopback and configure HTTPS and access authentication
+at the proxy. Forward the dashboard and its `/api/` routes to the recorder,
+preserving the browser's `Origin` header. Set the recorder's public origin to
+the exact HTTPS address you open in your browser:
+
+```sh
+python web/recorder.py --public-origin https://recorder.example.com
+```
+
+You can also use the `TANGO_PUBLIC_ORIGIN` environment variable. The public
+origin allows browser requests through the proxy. Access control is handled
+by the proxy.
+
 ## Telegram setup
 
 1. Add the posting account to the destination group and give it permission to
