@@ -1,10 +1,99 @@
-# tango-yt-dlp-plugin
+# Tango Recorder
 
-A yt-dlp extractor for live streams on [tango.me](https://www.tango.me). It
-records with ffmpeg, works anonymously, and keeps running past the site's
-ten-second CDN token by refreshing it through a small local HLS relay.
+Record Tango live streams from a local web dashboard or directly with yt-dlp.
+The extractor uses FFmpeg for recording and a local HLS relay to refresh
+Tango's short-lived CDN tokens.
 
-## Requirements
+## What the dashboard does
+
+- Watch multiple Tango profiles and record when they go live. Add a username,
+  a profile URL, or a broadcaster from **Live now**.
+- Browse Tango's public catalog 20 broadcasters at a time, with previews
+  captured from current broadcasts. Search by name, sort by viewer count, or
+  filter by Tango's NSFW flag, newly seen broadcasters, or women you've
+  marked. Tango's public feed can return up to 100 entries per refresh.
+- Post finished MP4s to Telegram automatically, with up to two uploads at a
+  time. Send to a group, an existing topic, or a separate topic per profile.
+
+## Run locally
+
+You need Python 3.11 or newer and `ffmpeg`, `ffprobe`, and `curl` on your
+`PATH`. Install Python dependencies in the environment you'll use to run the
+app.
+
+```sh
+git clone https://github.com/sunnyprence1-ux/tango-yt-dlp-plugin.git
+cd tango-yt-dlp-plugin
+python -m pip install -e .
+python web/recorder.py
+```
+
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Paste a username or a
+Tango profile link, then select **Start watching**. Leave duration blank to
+record each live session. Enter a duration to record one clip and pause the
+profile afterward.
+
+Open **Profiles** to stop, resume, or remove a profile. Removing a profile
+stops watching it and keeps its saved recordings. The recorder checks waiting
+profiles every 30 seconds and resumes enabled profiles after a restart.
+A restart finalizes recordings in progress and can start new files for profiles
+that are still live.
+
+The dashboard listens on the device's loopback address. Use `--port` to
+change the port, `--directory` to change the recordings directory from
+`recordings/`, or `--interval` to change the profile check interval in seconds.
+
+## Telegram setup
+
+1. Add the posting account to the destination group and give it permission to
+   send videos.
+2. Open **Telegram settings**. Enter the group chat ID, using its numeric ID
+   for a private group, and select a delivery mode.
+3. Save settings. In **MTProto user account** mode, sign in with your phone
+   number, code, and two-step verification password if prompted.
+4. Select **Check connection** to verify the app can resolve the destination.
+   Enable **Post finished recordings automatically** to start posting after
+   recordings finish.
+
+| Mode | Credentials | Splits videos above |
+| --- | --- | --- |
+| Bot API | Bot token | 49 MB |
+| MTProto bot | Bot token, Telegram API ID and hash | 1.95 GB |
+| MTProto user account | Telegram API ID and hash, then sign in with your Telegram account | 1.95 GB |
+
+MTProto modes require the optional Telethon client.
+
+```sh
+python -m pip install 'Telethon>=1.46,<2'
+```
+
+Leave the topic blank to post to the main group, enter an existing topic ID,
+or enable one topic per profile. Creating topics requires a supergroup with
+Topics enabled and permission to manage them. MTProto user sessions can
+find existing topics by name, and bot modes can reuse cached topic IDs.
+
+The uploader prepares videos for progressive playback and sends oversized
+files as numbered MP4 parts in order. Confirmed parts are skipped on retry.
+You can include a cover and caption, and optionally delete the local MP4 after
+all uploads succeed. Local MP4s are kept by default.
+
+Profiles, recordings, settings, and credentials live in `recordings/` by
+default. Keep `telegram.json` private. Before the first dashboard save,
+you can seed Bot API settings with `TELEGRAM_BOT_TOKEN`,
+`TELEGRAM_CHAT_ID`, and `TELEGRAM_TOPIC_ID`.
+
+## yt-dlp command-line use
+
+From the checkout, point yt-dlp at the directory containing this project.
+
+```sh
+yt-dlp --plugin-dirs .. -S res 'https://www.tango.me/@USERNAME'
+```
+
+See [extractor installation](#install), [command examples](#use), and
+[troubleshooting](#troubleshooting) for details.
+
+## Extractor requirements
 
 - yt-dlp. Tested with 2026.10.26 (the Homebrew build, CPython 3.15). Older
   versions have not been tested; the code needs `Request(extensions=...)`,
@@ -393,52 +482,3 @@ Homebrew path is version-pinned; after an upgrade use
 
 [Unlicense](LICENSE): public domain, the same licence as yt-dlp itself.
 Use it, change it, ship it, no attribution required.
-
-## Web recorder
-
-Run the dashboard from the checkout with Python, yt-dlp, ffmpeg, ffprobe, and
-curl available:
-
-```sh
-python web/recorder.py
-```
-
-Open [the local dashboard](http://127.0.0.1:8787). Add a Tango username or
-profile link. Leave the duration blank to record each live session until the
-stream ends or you press **Stop**. Enter a duration to record one clip and
-pause the profile. Offline profiles are checked every 30 seconds by default.
-The dashboard saves its profile list and MP4s in `recordings/` and resumes
-enabled profiles when restarted. Keep the server running while you want it to
-watch or record.
-
-Open **Telegram settings** in the dashboard to set the chat and delivery mode.
-Add the posting account to the group with permission to send videos. Use the
-group's numeric ID (for example, `-100…`) for a private group. **Check connection**
-checks that Telegram recognizes the chat without posting a message.
-
-- **Bot API** needs a bot token and splits files above 49 MB.
-- **MTProto bot** uses a bot token, Telegram API ID, and API hash.
-- **MTProto user account** uses a Telegram API ID and API hash. Save the
-  settings, then enter your phone number, login code, and two-step password if
-  prompted. Install the optional MTProto client with
-  `python -m pip install 'Telethon>=1.46,<2'`. Both MTProto modes automatically
-  split videos above 1.95 GB into numbered, streamable MP4s. Each part is
-  uploaded in order, and confirmed parts are skipped on retry.
-
-Leave the topic blank to post to the main group, enter an existing topic ID,
-or enable one forum topic per profile. Automatic topic creation requires a
-forum-enabled supergroup and an account with permission to manage topics.
-A signed-in MTProto user can look up pre-existing topics by name. Bot modes
-reuse topic IDs created and cached by this recorder.
-
-Settings and credentials are stored locally in `recordings/telegram.json`.
-Keep this file private. The environment variables `TELEGRAM_BOT_TOKEN`,
-`TELEGRAM_CHAT_ID`, and `TELEGRAM_TOPIC_ID` can seed Bot API settings before
-the first dashboard save.
-
-Enable automatic posting or send individual recordings from the recordings
-list. The dashboard shows queued and active uploads, supports cancellation,
-and can send an optional cover image and caption. Local MP4s are kept by
-default. If you enable cleanup, the local video is removed after all Telegram
-uploads for that recording succeed. If the connection drops during a send,
-check the destination before retrying.
