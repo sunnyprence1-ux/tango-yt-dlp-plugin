@@ -1148,7 +1148,7 @@ class TangoFeedIE(TangoBase):
         data = self._retry(lambda: self._api_json(
             '/showroom-streams/api/public/web/catalog/v1', 'live',
             note='Downloading live feed', query={'traceId': str(uuid.uuid4())},
-            data=json.dumps({'size': 30, 'platform': 'web_desktop',
+            data=json.dumps({'size': 100, 'platform': 'web_desktop',
                              'hMarketingCampaign': False}).encode(),
             headers={'Content-Type': 'application/json'}))
         items = traverse_obj(data, ('catalogItems', ...)) or []
@@ -1158,9 +1158,14 @@ class TangoFeedIE(TangoBase):
             if not stream_id:
                 continue
             broadcaster = traverse_obj(item, ('broadcaster', 'name')) or stream_id
+            alias = traverse_obj(item, ('broadcaster', 'alias', {str}))
+            account_id = traverse_obj(item, ('broadcaster', 'encryptedId', {str}))
             entries.append(self.url_result(
                 f'https://www.tango.me/stream/{stream_id}', TangoIE,
-                stream_id, f'{broadcaster} - Tango live'))
+                stream_id, f'{broadcaster} - Tango live',
+                uploader=broadcaster, uploader_id=alias or account_id,
+                channel_id=account_id, concurrent_view_count=int_or_none(item.get('viewers')),
+                is_nsfw=traverse_obj(item, ('isNsfw', {bool}))))
         if not entries:
             raise ExtractorError('No live streams on the tango.me feed', expected=True)
         return self.playlist_result(entries, 'live', 'Tango live feed')

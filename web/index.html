@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tango Recorder</title>
+<style>
+:root{color-scheme:dark;--bg:#101314;--card:#181c1d;--line:#313738;--text:#f4f4ee;--muted:#aab4b2;--accent:#d3f690}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "DM Sans",system-ui,sans-serif}
+header{border-bottom:1px solid var(--line)}.top,main{max-width:980px;margin:auto;padding:0 24px}
+.top{height:70px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:750}.logo{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--accent);color:#182015;font-size:20px}
+.muted,small{color:var(--muted)}main{padding-top:48px;padding-bottom:48px}h1{font-size:clamp(2.3rem,7vw,4.2rem);letter-spacing:-.065em;line-height:1;margin:0 0 24px}h2{font-size:1.15rem;letter-spacing:-.025em;margin:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:22px}form{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,155px) auto;gap:12px;align-items:end}label{display:grid;gap:5px;font-size:13px;font-weight:650}
+input,button,.button{min-height:42px;border-radius:9px;border:1px solid var(--line);padding:9px 12px;font:inherit;color:var(--text);background:#131717}
+input{width:100%}button,.button{cursor:pointer;text-decoration:none;white-space:nowrap}button:disabled{opacity:.55;cursor:wait}button.primary{background:var(--accent);color:#192014;font-weight:750;border-color:transparent}button:hover:not(:disabled),.button:hover{filter:brightness(1.18)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.heading,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.heading{padding-bottom:12px}.row{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}.row:last-child{padding-bottom:0}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;border-radius:99px;padding:4px 9px;background:#262d2b;color:#dbe1dc}.live{color:#e2ffa9;background:#344424}.error{color:#ffb9a9}#notice:empty{display:none}#notice{margin:12px 0 0}.empty{margin:0;color:var(--muted)}.info{display:grid;gap:2px;overflow-wrap:anywhere}.detail{max-width:60ch}
+.settings-form{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}.options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px}.options label{display:flex;align-items:center;gap:6px}.options input{width:auto;min-height:auto;accent-color:var(--accent)}.settings-form .actions{grid-column:1/-1}select{min-height:42px;border-radius:9px;border:1px solid var(--line);padding:9px 12px;font:inherit;color:var(--text);background:#131717}summary{cursor:pointer;font-weight:700}.settings-help{margin:10px 0 0}.login-form{margin-top:12px}.login-form[hidden]{display:none}.settings-form [hidden]{display:none}.settings-form .hint{grid-column:1/-1}
+#add-result:empty{display:none}
+.live-entry{flex-wrap:nowrap}.live-broadcaster{display:flex;align-items:center;gap:12px;min-width:0}.live-preview{width:76px;aspect-ratio:3/4;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:11px;flex-shrink:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#222829}.live-preview img{display:block;width:100%;height:100%;object-fit:cover}.live-entry .actions{flex-shrink:0}
+.live-filters{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px}.live-filters select{width:100%}.live-pages{justify-content:center;margin-top:16px}.profiles-panel{padding:12px 16px}.profiles-panel summary small{margin-left:8px;font-weight:400}.profiles-panel #profiles{margin-top:9px;max-height:240px;overflow:auto}.profiles-panel .row{padding:6px 0;gap:6px}.profiles-panel .row button,.live-mark{min-height:32px;font-size:12px;padding:4px 8px}.live-entry .actions{max-width:58%;justify-content:flex-end}
+@media(max-width:650px){.live-filters{grid-template-columns:1fr 1fr}}
+@media(max-width:390px){.live-filters{grid-template-columns:1fr}.live-preview{width:56px}}
+@media(max-width:600px){.top,main{padding-left:16px;padding-right:16px}main{padding-top:30px}.panel{padding:15px}form{grid-template-columns:1fr auto}form label:first-child{grid-column:1/-1}.settings-form{grid-template-columns:1fr}.login-form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand"><span class="logo" aria-hidden="true">●</span>Tango Recorder</div><a class="badge button" id="telegram" href="#telegram-settings">Telegram settings</a></div></header>
+<main>
+<h1>Record live streams</h1>
+<section class="panel" aria-label="Add a profile">
+<form id="add">
+<label>Tango username or profile link<input name="username" placeholder="@username or https://www.tango.me/…" required maxlength="300" autocomplete="off" spellcheck="false"></label>
+<label>Duration in seconds<input name="seconds" type="number" min="1" max="86400" placeholder="Until stream ends"></label>
+<button class="primary">Start watching</button>
+</form>
+<p id="add-result" role="status"></p>
+<p class="error" id="notice" role="status"></p>
+</section>
+<details class="panel" id="telegram-settings">
+<summary>Telegram settings</summary>
+<p class="settings-help muted">Add the posting account to your group. To create a topic for each profile, enable Topics and grant the account permission to manage them.</p>
+<form class="settings-form" id="telegram-form">
+<label>Delivery mode<select name="mode"><option value="bot">Bot API</option><option value="mtproto-bot">MTProto bot</option><option value="mtproto-user">MTProto user account</option></select></label>
+<label>Chat ID or @username<input name="chat" required placeholder="-1001234567890" autocomplete="off"></label>
+<label>Existing topic ID<input name="topic" placeholder="Optional" inputmode="numeric"></label>
+<label>Bot token<input name="token" type="password" autocomplete="new-password" placeholder="Blank keeps saved token"></label>
+<label data-mt>API ID<input name="api_id" inputmode="numeric" autocomplete="off"></label>
+<label data-mt>API hash<input name="api_hash" type="password" autocomplete="new-password" placeholder="Blank keeps saved hash"></label>
+<small data-mt class="hint">Enter Telegram API credentials from my.telegram.org. Videos above 1.95 GB are automatically sent as numbered MP4 parts.</small>
+<div class="options">
+<label><input name="auto" type="checkbox">Post finished recordings automatically</label>
+<label><input name="per_profile" type="checkbox">One forum topic per profile</label>
+<label><input name="cover" type="checkbox">Post a cover image first</label>
+<label><input name="caption" type="checkbox">Include a caption</label>
+<label><input name="cleanup" type="checkbox">Delete local video after confirmed delivery</label>
+</div>
+<div class="actions"><button class="primary">Save settings</button><button type="button" id="telegram-verify">Check connection</button><small id="telegram-result" role="status"></small></div>
+</form>
+<form class="login-form" id="telegram-login" hidden>
+<label><span id="login-label">Phone number</span><input name="value" type="tel" required autocomplete="tel" placeholder="+91 followed by your number"></label>
+<div class="actions"><button id="login-submit">Send login code</button><button type="button" id="login-reset" hidden>Use a different number</button></div>
+<small id="login-result" role="status" aria-live="polite" style="grid-column:1/-1"></small>
+</form>
+</details>
+<details class="panel profiles-panel">
+<summary>Profiles <small id="profile-count"></small></summary>
+<div id="profiles"></div>
+</details>
+<section class="panel" aria-labelledby="live-heading">
+<div class="heading"><div><h2 id="live-heading">Live now</h2><small id="live-count" class="muted"></small></div><button id="live-refresh" type="button">Refresh</button></div>
+<div class="live-filters">
+<label>Find a broadcaster<input id="live-search" type="search" placeholder="Name or username"></label>
+<label>Broadcasters<select id="live-new"><option value="all">All broadcasters</option><option value="new">New to feed</option></select></label>
+<label>Content<select id="live-content"><option value="all">All content</option><option value="nsfw">NSFW only</option><option value="unflagged">Marked non-NSFW</option></select></label>
+<label>Show<select id="live-women"><option value="all">All broadcasters</option><option value="women">Women I marked</option></select></label>
+<label>Sort by<select id="live-sort"><option value="tango">Tango order</option><option value="views">Most views</option></select></label>
+</div>
+<p id="live-status" class="muted" role="status"></p>
+<div id="live-entries"></div>
+<nav class="actions live-pages" aria-label="Live broadcaster pages">
+<button id="live-prev" type="button" disabled>Previous</button>
+<small id="live-page-label" aria-live="polite"></small>
+<button id="live-next" type="button" disabled>Next</button>
+</nav>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const node = (tag, text, cls) => {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+};
+let lastState = '';
+let lastSettings = '';
+let loginStep = 'phone';
+const telegramForm = $('telegram-form');
+const loginForm = $('telegram-login');
+$('telegram').onclick = () => { $('telegram-settings').open = true; };
+
+function showSettingsFields() {
+  const mode = telegramForm.elements.mode.value;
+  telegramForm.querySelectorAll('[data-mt]').forEach(el => { el.hidden = mode === 'bot'; });
+  telegramForm.elements.token.closest('label').hidden = mode === 'mtproto-user';
+}
+telegramForm.elements.mode.onchange = showSettingsFields;
+
+function updateSettings(settings) {
+  const current = JSON.stringify(settings);
+  if (current === lastSettings) return;
+  lastSettings = current;
+  for (const [key, value] of Object.entries(settings)) {
+    const input = telegramForm.elements.namedItem(key);
+    if (!input) continue;
+    if (input.type === 'checkbox') input.checked = value;
+    else input.value = value;
+  }
+  loginForm.hidden = settings.mode !== 'mtproto-user';
+  if (settings.signed_in && loginStep === 'phone') $('login-submit').textContent = 'Send code to switch account';
+  showSettingsFields();
+}
+
+async function telegramAction(url, data) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch('/api/telegram' + url, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data), signal: controller.signal,
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw Error('The dashboard did not receive a response. Checking the login status…');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+telegramForm.onsubmit = async event => {
+  event.preventDefault();
+  const submit = telegramForm.querySelector('button');
+  const data = Object.fromEntries(new FormData(telegramForm));
+  for (const input of telegramForm.querySelectorAll('input[type=checkbox]')) {
+    data[input.name] = input.checked;
+  }
+  submit.disabled = true;
+  try {
+    await telegramAction('', data);
+    telegramForm.elements.token.value = '';
+    telegramForm.elements.api_hash.value = '';
+    await refresh();
+    $('telegram-result').textContent = 'Settings saved.';
+  } catch (error) {
+    $('telegram-result').textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+};
+
+$('telegram-verify').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await telegramAction('/verify', {});
+    $('telegram-result').textContent = 'Telegram can resolve the saved chat.';
+  } catch (error) {
+    $('telegram-result').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+const loginInput = loginForm.elements.namedItem('value');
+const loginSubmit = $('login-submit');
+const loginResult = $('login-result');
+const loginReset = $('login-reset');
+
+function showLoginStep(step) {
+  loginStep = step;
+  const fields = {
+    phone: ['Phone number', '+91 followed by your number', 'Send login code', 'tel', 'tel'],
+    code: ['Telegram login code', '', 'Verify code', 'text', 'one-time-code'],
+    password: ['Two-step verification password', '', 'Sign in', 'password', 'current-password'],
+  }[step];
+  const [label, placeholder, buttonText, type, autocomplete] = fields;
+  $('login-label').textContent = label;
+  loginInput.placeholder = placeholder;
+  loginInput.type = type;
+  loginInput.autocomplete = autocomplete;
+  loginInput.inputMode = step === 'code' ? 'numeric' : type === 'tel' ? 'tel' : 'text';
+  loginSubmit.textContent = buttonText;
+  loginReset.hidden = step === 'phone';
+  loginInput.value = '';
+}
+
+function resumeLogin(step) {
+  if (loginForm.hidden || loginSubmit.disabled || step === loginStep) return;
+  showLoginStep(step);
+  loginResult.classList.remove('error');
+  loginResult.textContent = {
+    phone: '',
+    code: 'Telegram accepted the request. Enter the code from Telegram or SMS.',
+    password: 'Enter your Telegram two-step verification password.',
+  }[step];
+}
+
+loginReset.onclick = async () => {
+  loginSubmit.disabled = true;
+  loginReset.disabled = true;
+  try {
+    await telegramAction('/login', {step: 'reset'});
+    showLoginStep('phone');
+    loginResult.textContent = '';
+    loginInput.focus();
+  } catch (error) {
+    loginResult.textContent = error.message;
+  } finally {
+    loginSubmit.disabled = false;
+    loginReset.disabled = false;
+  }
+};
+
+loginForm.onsubmit = async event => {
+  event.preventDefault();
+  loginSubmit.disabled = true;
+  loginReset.disabled = true;
+  loginResult.classList.remove('error');
+  loginResult.textContent = loginStep === 'phone' ? 'Requesting a login code from Telegram…' : 'Verifying with Telegram…';
+  try {
+    const value = loginStep === 'password' ? loginInput.value : loginInput.value.trim();
+    loginInput.disabled = true;
+    const result = await telegramAction('/login', {step: loginStep, value});
+    loginInput.disabled = false;
+    showLoginStep(result.step === 'done' ? 'phone' : result.step);
+    loginResult.textContent = {
+      code: 'Code requested. Check your Telegram app or SMS.',
+      password: 'Enter your Telegram two-step verification password.',
+      done: 'Telegram account signed in.',
+    }[result.step];
+    if (result.step !== 'done') loginInput.focus();
+    else void refresh().catch(() => {});
+  } catch (error) {
+    loginResult.classList.add('error');
+    loginResult.textContent = error.message;
+  } finally {
+    loginInput.disabled = false;
+    loginSubmit.disabled = false;
+    loginReset.disabled = false;
+    void refresh().catch(() => {});
+  }
+};
+async function dashboardRequest(path, options = {}, timeout = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch('/api/' + path, {...options, signal: controller.signal});
+    if (path.startsWith('live') && response.status === 404) {
+      throw Error('The live catalog will be available after the recorder restarts.');
+    }
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || 'Dashboard request failed.');
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw Error('The dashboard did not respond. Check Profiles before trying again.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function action(path, data) {
+  $('notice').textContent = '';
+  try {
+    return await dashboardRequest(path, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
+    });
+  } catch (error) {
+    $('notice').textContent = error.message;
+    return false;
+  } finally {
+    void refresh().catch(() => {});
+  }
+}
+function button(text, operation) {
+  const el = node('button', text);
+  el.onclick = async () => {
+    el.disabled = true;
+    try { await operation(); } finally { el.disabled = false; }
+  };
+  return el;
+}
+$('add').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const controls = new FormData(form);
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  $('add-result').textContent = 'Adding profile…';
+  try {
+    const result = await action('start', {
+      username: controls.get('username'), seconds: Number(controls.get('seconds')) || null,
+    });
+    if (result) form.reset();
+    $('add-result').textContent = result
+      ? (result.username ? 'Added @' + result.username + '. Live status is checked in the background.' : 'Profile added.')
+      : '';
+  } finally {
+    submit.disabled = false;
+  }
+};
+function row(title, description, detail) {
+  const el = node('div', '', 'row');
+  const info = node('div', '', 'info');
+  info.append(node('strong', title), node('small', description));
+  if (detail) info.append(node('small', detail, 'detail'));
+  const actions = node('div', '', 'actions');
+  el.append(info, actions);
+  return [el, actions];
+}
+async function refresh() {
+  const {profiles, telegram, telegram_settings, telegram_login_step} = await dashboardRequest('state');
+  const viewState = JSON.stringify({profiles, telegram, telegram_settings, telegram_login_step});
+  if (viewState === lastState) {
+    resumeLogin(telegram_login_step || 'phone');
+    return;
+  }
+  updateSettings(telegram_settings);
+  resumeLogin(telegram_login_step || 'phone');
+  lastState = viewState;
+  $('telegram').textContent = telegram ? 'Telegram settings · Ready' : 'Configure Telegram';
+  const recordingCount = profiles.filter(profile => profile.status === 'Recording').length;
+  $('profile-count').textContent = profiles.length + ' saved' + (recordingCount ? ' · ' + recordingCount + ' recording' : '');
+  const nextWatched = profiles.map(profile => profile.key).sort();
+  if (nextWatched.join(',') !== watched.join(',')) {
+    watched = nextWatched;
+    renderLive();
+  }
+  $('profiles').replaceChildren(...profiles.map(profile => {
+    const [el, actions] = row('@' + profile.name,
+      profile.seconds ? profile.seconds + '-second clip' : 'Record each live session',
+      profile.detail);
+    actions.append(node('span', profile.status, 'badge' + (profile.status === 'Recording' ? ' live' : '')));
+    if (profile.status === 'Paused') {
+      actions.append(button('Resume', () => action('start', {username: profile.name, seconds: profile.seconds})));
+    } else if (profile.status !== 'Stopping') {
+      actions.append(button('Stop', () => action('pause', {username: profile.name})));
+    }
+    const remove = button('Remove', () => action('remove', {username: profile.name}));
+    remove.setAttribute('aria-label', 'Remove @' + profile.name);
+    actions.append(remove);
+    return el;
+  }));
+  if (!profiles.length) $('profiles').append(node('p', 'Add a username to watch for its next live stream.', 'empty'));
+}
+
+let liveEntries = [];
+let livePage = 1;
+let livePages = 1;
+let liveTotal = 0;
+let liveCatalogTotal = 0;
+let liveSnapshot = '';
+let liveRequest = 0;
+let liveSearchTimer;
+let watched = [];
+const previews = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    previews.unobserve(entry.target);
+    entry.target.src = entry.target.dataset.preview;
+  }
+}, {rootMargin: '80px'}) : null;
+
+function renderLive() {
+  previews?.disconnect();
+  const rows = liveEntries.map(entry => {
+    const viewers = Number.isInteger(entry.viewers) ? entry.viewers.toLocaleString() + ' watching' : '';
+    const alias = entry.profile === entry.account ? '' : '@' + entry.profile;
+    const [el, actions] = row(entry.name, [alias, viewers, entry.nsfw === true ? 'NSFW' : ''].filter(Boolean).join(' · '), '');
+    el.classList.add('live-entry');
+    const broadcaster = node('div', '', 'live-broadcaster');
+    if (entry.stream_id) {
+      const preview = node('div', '', 'live-preview');
+      const img = node('img', '');
+      img.alt = 'Current broadcast preview';
+      img.decoding = 'async';
+      img.onerror = () => preview.replaceChildren(node('span', 'Preview unavailable'));
+      const version = Math.floor(Date.now() / 60000);
+      img.dataset.preview = '/api/live/' + encodeURIComponent(entry.stream_id) + '/preview?t=' + version;
+      preview.append(img);
+      broadcaster.append(preview);
+    }
+    broadcaster.append(el.firstElementChild);
+    el.prepend(broadcaster);
+    if ([entry.profile, entry.account].some(value => watched.includes(value.toLowerCase()))) {
+      actions.append(node('span', 'Already added', 'badge'));
+    } else {
+      actions.append(button('Start watching', async () => {
+        const result = await action('start', {username: entry.profile, seconds: null});
+        if (result) {
+          watched = [...new Set([...watched, entry.profile.toLowerCase()])].sort();
+          $('live-status').textContent = 'Added ' + entry.name + ' to your watch list.';
+          renderLive();
+        } else {
+          $('live-status').textContent = $('notice').textContent;
+          $('notice').textContent = '';
+        }
+      }));
+    }
+    if (Object.hasOwn(entry, 'marked_woman')) {
+      const mark = button(entry.marked_woman ? 'Remove woman label' : 'Mark as woman', async () => {
+        try {
+          await dashboardRequest('live/mark-woman', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({account: entry.account, marked: !entry.marked_woman}),
+          });
+          await refreshLive(livePage);
+        } catch (error) {
+          $('live-status').textContent = error.message;
+        }
+      });
+      mark.classList.add('live-mark');
+      actions.append(mark);
+    }
+    return el;
+  });
+  if (liveCatalogTotal && !liveTotal) {
+    let message = 'No live broadcasters match these filters.';
+    if ($('live-women').value === 'women') {
+      message = 'No marked women match these filters. Use All broadcasters to mark people you know.';
+    } else if ($('live-new').value === 'new') {
+      message = 'No matching broadcasters first appeared in the last 15 minutes.';
+    }
+    rows.push(node('p', message, 'empty'));
+  }
+  $('live-count').textContent = liveCatalogTotal
+    ? liveTotal + (liveTotal !== liveCatalogTotal ? ' of ' + liveCatalogTotal : '') + ' in Tango’s public catalog' : '';
+  $('live-page-label').textContent = liveTotal ? 'Page ' + livePage + ' of ' + livePages : '';
+  $('live-prev').disabled = livePage <= 1;
+  $('live-next').disabled = livePage >= livePages;
+  $('live-entries').replaceChildren(...rows);
+  for (const img of $('live-entries').querySelectorAll('img[data-preview]')) {
+    if (previews) previews.observe(img);
+    else {
+      img.loading = 'lazy';
+      img.src = img.dataset.preview;
+    }
+  }
+}
+
+async function refreshLive(page = 1, fresh = false) {
+  const id = ++liveRequest;
+  const params = new URLSearchParams({
+    page,
+    search: $('live-search').value.trim(),
+    content: $('live-content').value,
+    sort: $('live-sort').value,
+    women: $('live-women').value === 'women' ? '1' : '0',
+    new: $('live-new').value === 'new' ? '1' : '0',
+  });
+  if (!fresh && liveSnapshot) params.set('snapshot', liveSnapshot);
+  $('live-refresh').disabled = true;
+  $('live-status').textContent = 'Loading page ' + page + '…';
+  try {
+    const data = await dashboardRequest('live?' + params, {}, 16000);
+    if (id !== liveRequest) return;
+    if (!data.snapshot) {
+      liveEntries = data.entries.slice(0, 20);
+      liveTotal = liveCatalogTotal = data.entries.length;
+      renderLive();
+      $('live-status').textContent = 'Restart the recorder to enable pagination and catalog filters.';
+      return;
+    }
+    liveEntries = data.entries;
+    livePage = data.page;
+    livePages = data.pages;
+    liveTotal = data.total;
+    liveCatalogTotal = data.catalog_total;
+    liveSnapshot = data.snapshot;
+    $('live-status').textContent = liveCatalogTotal ? '' : 'No live broadcasters found.';
+    renderLive();
+    if (page > 1 && page === livePage) $('live-heading').scrollIntoView({block: 'start'});
+  } catch (error) {
+    if (id === liveRequest) $('live-status').textContent = error.message;
+  } finally {
+    if (id === liveRequest) $('live-refresh').disabled = false;
+  }
+}
+
+$('live-search').oninput = () => {
+  clearTimeout(liveSearchTimer);
+  liveSearchTimer = setTimeout(() => refreshLive(1), 250);
+};
+for (const id of ['live-new', 'live-content', 'live-women', 'live-sort']) $(id).onchange = () => refreshLive(1);
+$('live-refresh').onclick = () => refreshLive(livePage, true);
+$('live-prev').onclick = () => refreshLive(livePage - 1);
+$('live-next').onclick = () => refreshLive(livePage + 1);
+void refreshLive();
+setInterval(() => {
+  if (livePage === 1 && !$('live-refresh').disabled) void refreshLive(1, true);
+}, 30000);
+
+async function poll() {
+  try { await refresh(); }
+  catch { $('notice').textContent = 'Dashboard disconnected. Reconnecting…'; }
+  finally { setTimeout(poll, 1500); }
+}
+poll();
+</script>
+</body>
+</html>

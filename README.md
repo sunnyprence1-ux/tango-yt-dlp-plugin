@@ -393,3 +393,52 @@ Homebrew path is version-pinned; after an upgrade use
 
 [Unlicense](LICENSE): public domain, the same licence as yt-dlp itself.
 Use it, change it, ship it, no attribution required.
+
+## Web recorder
+
+Run the dashboard from the checkout with Python, yt-dlp, ffmpeg, ffprobe, and
+curl available:
+
+```sh
+python web/recorder.py
+```
+
+Open [the local dashboard](http://127.0.0.1:8787). Add a Tango username or
+profile link. Leave the duration blank to record each live session until the
+stream ends or you press **Stop**. Enter a duration to record one clip and
+pause the profile. Offline profiles are checked every 30 seconds by default.
+The dashboard saves its profile list and MP4s in `recordings/` and resumes
+enabled profiles when restarted. Keep the server running while you want it to
+watch or record.
+
+Open **Telegram settings** in the dashboard to set the chat and delivery mode.
+Add the posting account to the group with permission to send videos. Use the
+group's numeric ID (for example, `-100…`) for a private group. **Check connection**
+checks that Telegram recognizes the chat without posting a message.
+
+- **Bot API** needs a bot token and splits files above 49 MB.
+- **MTProto bot** uses a bot token, Telegram API ID, and API hash.
+- **MTProto user account** uses a Telegram API ID and API hash. Save the
+  settings, then enter your phone number, login code, and two-step password if
+  prompted. Install the optional MTProto client with
+  `python -m pip install 'Telethon>=1.46,<2'`. Both MTProto modes automatically
+  split videos above 1.95 GB into numbered, streamable MP4s. Each part is
+  uploaded in order, and confirmed parts are skipped on retry.
+
+Leave the topic blank to post to the main group, enter an existing topic ID,
+or enable one forum topic per profile. Automatic topic creation requires a
+forum-enabled supergroup and an account with permission to manage topics.
+A signed-in MTProto user can look up pre-existing topics by name. Bot modes
+reuse topic IDs created and cached by this recorder.
+
+Settings and credentials are stored locally in `recordings/telegram.json`.
+Keep this file private. The environment variables `TELEGRAM_BOT_TOKEN`,
+`TELEGRAM_CHAT_ID`, and `TELEGRAM_TOPIC_ID` can seed Bot API settings before
+the first dashboard save.
+
+Enable automatic posting or send individual recordings from the recordings
+list. The dashboard shows queued and active uploads, supports cancellation,
+and can send an optional cover image and caption. Local MP4s are kept by
+default. If you enable cleanup, the local video is removed after all Telegram
+uploads for that recording succeed. If the connection drops during a send,
+check the destination before retrying.
