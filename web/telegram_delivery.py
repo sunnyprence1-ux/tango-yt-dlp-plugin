@@ -183,7 +183,7 @@ async def cancellable(operation, stop):
         await asyncio.gather(task, return_exceptions=True)
 
 
-async def upload_video(client, path, progress, workers=8):
+async def upload_video(client, path, progress, workers=4):
     from telethon import functions, types
 
     part_size = 512 * 1024
