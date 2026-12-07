@@ -833,6 +833,7 @@ def interrupt_server(_signal, _frame):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--directory", type=Path, default=ROOT / "recordings")
     parser.add_argument("--interval", type=int, default=30)
@@ -869,7 +870,7 @@ def main():
         except BlockingIOError:
             parser.error("A recorder is already using this directory.")
         recorder = Recorder(args.directory, args.interval)
-        with ThreadingHTTPServer(("127.0.0.1", args.port), Dashboard) as server:
+        with ThreadingHTTPServer((args.host, args.port), Dashboard) as server:
             server.recorder = recorder
             server.public_origin = public_origin
             with recorder.lock:
