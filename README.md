@@ -24,7 +24,7 @@ app.
 ```sh
 git clone https://github.com/sunnyprence1-ux/tango-yt-dlp-plugin.git
 cd tango-yt-dlp-plugin
-python -m pip install -e .
+python -m pip install -r requirements.txt
 python web/recorder.py
 ```
 
@@ -57,6 +57,14 @@ python web/recorder.py --public-origin https://recorder.example.com
 You can also use the `TANGO_PUBLIC_ORIGIN` environment variable. The public
 origin allows browser requests through the proxy. Access control is handled
 by the proxy.
+
+If aaPanel shows `CERTIFICATE_VERIFY_FAILED` when checking Tango, install
+or upgrade the requirements in the project's Python environment and restart
+the project. The `certifi` package provides the CA bundle used by yt-dlp.
+
+```sh
+python -m pip install --upgrade -r requirements.txt
+```
 
 ## Telegram setup
 

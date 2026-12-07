@@ -24,6 +24,10 @@ else:
     import telegram_delivery as tg
 
 ROOT = Path(__file__).resolve().parents[1]
+TANGO_CERTIFICATE_ERROR = (
+    "The recorder could not verify Tango’s TLS certificate. Update certifi in the "
+    "project’s Python environment and restart the recorder."
+)
 
 
 def username(value):
@@ -425,7 +429,10 @@ class Recorder:
                         if "Destination:" in line and not worker.stop.is_set():
                             worker.status = "Recording"
                         elif line.startswith("ERROR:"):
-                            worker.detail = line.strip()[:400]
+                            worker.detail = (
+                                TANGO_CERTIFICATE_ERROR if "CERTIFICATE_VERIFY_FAILED" in line
+                                else line.strip()[:400]
+                            )
                 worker.process.wait()
                 with self.lock:
                     worker.process = None
@@ -725,8 +732,13 @@ class Dashboard(BaseHTTPRequestHandler):
         elif path == "/api/live":
             try:
                 catalog = self.server.recorder.live_page(parse_qs(request.query))
-            except (OSError, subprocess.SubprocessError, ValueError):
-                self.reply(502, {"error": "Tango’s live catalog is unavailable. Try refreshing."})
+            except (OSError, subprocess.SubprocessError, ValueError) as error:
+                stderr = getattr(error, "stderr", b"") or b""
+                message = (
+                    TANGO_CERTIFICATE_ERROR if b"CERTIFICATE_VERIFY_FAILED" in stderr
+                    else "Tango’s live catalog is unavailable. Try refreshing."
+                )
+                self.reply(502, {"error": message})
             else:
                 self.reply(200, catalog)
         elif match := re.fullmatch(r"/api/live/([A-Za-z0-9_-]{22})/preview", path):
