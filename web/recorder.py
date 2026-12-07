@@ -85,7 +85,7 @@ class Recorder:
         self.login_lock = threading.Lock()
         self.closing = False
         self.uploads = {}
-        self.upload_slots = threading.BoundedSemaphore(2)
+        self.upload_slots = threading.BoundedSemaphore(1)  # one Telegram client at a time: parallel clients on one session cause "wrong session ID"
         self.topic_lock = threading.Lock()
         self.catalog_lock = threading.Lock()
         self.catalog_cache = None
@@ -94,7 +94,7 @@ class Recorder:
         self.catalog_first_seen = {}
         self.catalog_version = ""
         self.preview_lock = threading.Lock()
-        self.preview_slots = threading.BoundedSemaphore(2)
+        self.preview_slots = threading.BoundedSemaphore(1)  # each preview spawns Python + ffmpeg; keep memory low
         self.preview_cache = {}
 
     def live_catalog(self):
@@ -835,7 +835,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=8787)
-    parser.add_argument("--directory", type=Path, default=ROOT / "recordings")
+    parser.add_argument("--directory", type=Path, default=Path(os.getenv("TANGO_DATA_DIR") or ROOT / "recordings"))
     parser.add_argument("--interval", type=int, default=30)
     parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
                         help="Allowed HTTPS origin of an authenticated reverse proxy")
