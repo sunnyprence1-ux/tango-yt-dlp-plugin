@@ -17,6 +17,7 @@ input{width:100%}button,.button{cursor:pointer;text-decoration:none;white-space:
 .badge{font-size:12px;border-radius:99px;padding:4px 9px;background:#262d2b;color:#dbe1dc}.live{color:#e2ffa9;background:#344424}.error{color:#ffb9a9}#notice:empty{display:none}#notice{margin:12px 0 0}.empty{margin:0;color:var(--muted)}.info{display:grid;gap:2px;overflow-wrap:anywhere}.detail{max-width:60ch}
 .settings-form{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}.options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px}.options label{display:flex;align-items:center;gap:6px}.options input{width:auto;min-height:auto;accent-color:var(--accent)}.settings-form .actions{grid-column:1/-1}select{min-height:42px;border-radius:9px;border:1px solid var(--line);padding:9px 12px;font:inherit;color:var(--text);background:#131717}summary{cursor:pointer;font-weight:700}.settings-help{margin:10px 0 0}.login-form{margin-top:12px}.login-form[hidden]{display:none}.settings-form [hidden]{display:none}.settings-form .hint{grid-column:1/-1}
 #add-result:empty{display:none}
+#stream-result:empty{display:none}.stream-output{display:flex;gap:8px;align-items:center;margin-top:12px}.stream-output input{flex:1;font-family:ui-monospace,monospace}
 .live-entry{flex-wrap:nowrap}.live-broadcaster{display:flex;align-items:center;gap:12px;min-width:0}.live-preview{width:76px;aspect-ratio:3/4;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:11px;flex-shrink:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#222829}.live-preview img{display:block;width:100%;height:100%;object-fit:cover}.live-entry .actions{flex-shrink:0}
 .live-filters{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px}.live-filters select{width:100%}.live-pages{justify-content:center;margin-top:16px}.profiles-panel{padding:12px 16px}.profiles-panel summary small{margin-left:8px;font-weight:400}.profiles-panel #profiles{margin-top:9px;max-height:240px;overflow:auto}.profiles-panel .row{padding:6px 0;gap:6px}.profiles-panel .row button,.live-mark{min-height:32px;font-size:12px;padding:4px 8px}.live-entry .actions{max-width:58%;justify-content:flex-end}
 @media(max-width:650px){.live-filters{grid-template-columns:1fr 1fr}}
@@ -36,6 +37,11 @@ input{width:100%}button,.button{cursor:pointer;text-decoration:none;white-space:
 </form>
 <p id="add-result" role="status"></p>
 <p class="error" id="notice" role="status"></p>
+<form id="stream-url" class="stream-form" style="display:flex;gap:12px;align-items:end;margin-top:18px">
+<label style="flex:1">Get HLS stream URL<input name="username" placeholder="Tango URL or @username" required maxlength="300" autocomplete="off"></label>
+<button type="submit">Generate .m3u8 URL</button>
+</form>
+<div id="stream-result" class="stream-output" role="status"></div>
 </section>
 <details class="panel" id="telegram-settings">
 <summary>Telegram settings</summary>
@@ -315,6 +321,35 @@ $('add').onsubmit = async event => {
     $('add-result').textContent = result
       ? (result.username ? 'Added @' + result.username + '. Live status is checked in the background.' : 'Profile added.')
       : '';
+  } finally {
+    submit.disabled = false;
+  }
+};
+$("stream-url").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button');
+  const result = $('stream-result');
+  submit.disabled = true;
+  result.textContent = 'Extracting username…';
+  try {
+    const response = await dashboardRequest('stream-url', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: new FormData(form).get('username')}),
+    });
+    result.replaceChildren();
+    const input = document.createElement('input');
+    input.value = response.url;
+    input.readOnly = true;
+    input.setAttribute('aria-label', 'Generated HLS stream URL');
+    const copy = button('Copy URL', async () => {
+      await navigator.clipboard.writeText(response.url);
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy URL'; }, 1500);
+    });
+    result.append(input, copy);
+  } catch (error) {
+    result.textContent = error.message;
   } finally {
     submit.disabled = false;
   }

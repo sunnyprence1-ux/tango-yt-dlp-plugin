@@ -805,6 +805,15 @@ class Dashboard(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Expected an object.")
+            if self.path == "/api/stream-url":
+                name = username(data.get("username"))
+                origin = self.server.public_origin
+                if not origin:
+                    forwarded = self.headers.get("X-Forwarded-Proto", "http").split(",", 1)[0].strip()
+                    origin = f"{forwarded}://{self.headers.get('Host', '127.0.0.1')}"
+                self.reply(200, {"ok": True, "username": name,
+                                 "url": f"{origin.rstrip('/')}/stream/{name}"})
+                return
             if self.path == "/api/start":
                 seconds = data.get("seconds")
                 if seconds is not None and (type(seconds) is not int or not 1 <= seconds <= 86400):
