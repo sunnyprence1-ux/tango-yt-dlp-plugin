@@ -1168,12 +1168,20 @@ class TangoFeedIE(TangoBase):
             broadcaster = traverse_obj(item, ('broadcaster', 'name')) or stream_id
             alias = traverse_obj(item, ('broadcaster', 'alias', {str}))
             account_id = traverse_obj(item, ('broadcaster', 'encryptedId', {str}))
+            broadcaster_data = item.get('broadcaster') or {}
+            country = (broadcaster_data.get('country') or broadcaster_data.get('countryCode')
+                       or item.get('country') or item.get('countryCode'))
+            latitude = broadcaster_data.get('latitude') or item.get('latitude')
+            longitude = broadcaster_data.get('longitude') or item.get('longitude')
+            distance = item.get('distance') or broadcaster_data.get('distance')
             entries.append(self.url_result(
                 f'https://www.tango.me/stream/{stream_id}', TangoIE,
                 stream_id, f'{broadcaster} - Tango live',
                 uploader=broadcaster, uploader_id=alias or account_id,
                 channel_id=account_id, concurrent_view_count=int_or_none(item.get('viewers')),
-                is_nsfw=traverse_obj(item, ('isNsfw', {bool}))))
+                is_nsfw=traverse_obj(item, ('isNsfw', {bool})),
+                tango_country=country, tango_latitude=latitude,
+                tango_longitude=longitude, tango_distance=distance))
         if not entries:
             raise ExtractorError('No live streams on the tango.me feed', expected=True)
         return self.playlist_result(entries, 'live', 'Tango live feed')

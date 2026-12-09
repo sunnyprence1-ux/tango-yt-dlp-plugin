@@ -124,6 +124,10 @@ class Recorder:
                     "name": entry.get("uploader") or profile,
                     "viewers": entry.get("concurrent_view_count"),
                     "nsfw": entry.get("is_nsfw"),
+                    "country": entry.get("tango_country") or "",
+                    "latitude": entry.get("tango_latitude"),
+                    "longitude": entry.get("tango_longitude"),
+                    "distance": entry.get("tango_distance"),
                     "stream_id": entry["id"],
                 })
             now = time.monotonic()
@@ -162,12 +166,16 @@ class Recorder:
         search = option("search").strip().removeprefix("@").casefold()
         content = option("content")
         only_new = option("new") == "1"
+        nearby_only = option("nearby") == "1"
+        country = option("country").strip().casefold()
         women_only = option("women") == "1"
         with self.lock:
             marked_women = set(self.state.get("live_marked_women", ()))
         entries = [
             entry for entry in catalog
             if (not only_new or entry["new"])
+            and (not nearby_only or entry.get("distance") is not None)
+            and (not country or entry.get("country", "").casefold() == country)
             and (not women_only or entry["account"].casefold() in marked_women)
             and (content not in {"nsfw", "unflagged"} or entry["nsfw"] is (content == "nsfw"))
             and any(search in entry[field].casefold() for field in ("name", "profile"))
@@ -183,6 +191,7 @@ class Recorder:
                         for entry in entries[start:start + 20]],
             "page": page, "pages": pages,
             "total": len(entries), "catalog_total": len(catalog), "snapshot": version,
+            "countries": sorted({entry["country"] for entry in catalog if entry.get("country")}),
         }
 
     def mark_woman(self, account, marked):

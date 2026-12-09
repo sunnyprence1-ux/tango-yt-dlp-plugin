@@ -77,7 +77,8 @@ input{width:100%}button,.button{cursor:pointer;text-decoration:none;white-space:
 <div class="heading"><div><h2 id="live-heading">Live now</h2><small id="live-count" class="muted"></small></div><button id="live-refresh" type="button">Refresh</button></div>
 <div class="live-filters">
 <label>Find a broadcaster<input id="live-search" type="search" placeholder="Name or username"></label>
-<label>Broadcasters<select id="live-new"><option value="all">All broadcasters</option><option value="new">New to feed</option></select></label>
+<label>Broadcasters<select id="live-new"><option value="all">All broadcasters</option><option value="new">New to feed</option><option value="nearby">Nearby</option></select></label>
+<label>Country<select id="live-country"><option value="">All countries</option></select></label>
 <label>Content<select id="live-content"><option value="all">All content</option><option value="nsfw">NSFW only</option><option value="unflagged">Marked non-NSFW</option></select></label>
 <label>Show<select id="live-women"><option value="all">All broadcasters</option><option value="women">Women I marked</option></select></label>
 <label>Sort by<select id="live-sort"><option value="tango">Tango order</option><option value="views">Most views</option></select></label>
@@ -404,6 +405,7 @@ let livePage = 1;
 let livePages = 1;
 let liveTotal = 0;
 let liveCatalogTotal = 0;
+let liveCountries = [];
 let liveSnapshot = '';
 let liveRequest = 0;
 let liveSearchTimer;
@@ -502,6 +504,8 @@ async function refreshLive(page = 1, fresh = false) {
     sort: $('live-sort').value,
     women: $('live-women').value === 'women' ? '1' : '0',
     new: $('live-new').value === 'new' ? '1' : '0',
+    nearby: $('live-new').value === 'nearby' ? '1' : '0',
+    country: $('live-country').value,
   });
   if (!fresh && liveSnapshot) params.set('snapshot', liveSnapshot);
   $('live-refresh').disabled = true;
@@ -521,6 +525,17 @@ async function refreshLive(page = 1, fresh = false) {
     livePages = data.pages;
     liveTotal = data.total;
     liveCatalogTotal = data.catalog_total;
+    liveCountries = data.countries || [];
+    const countrySelect = $('live-country');
+    const selectedCountry = countrySelect.value;
+    countrySelect.replaceChildren(node('option', 'All countries'));
+    countrySelect.firstElementChild.value = '';
+    for (const country of liveCountries) {
+      const option = node('option', country);
+      option.value = country;
+      countrySelect.append(option);
+    }
+    countrySelect.value = selectedCountry;
     liveSnapshot = data.snapshot;
     $('live-status').textContent = liveCatalogTotal ? '' : 'No live broadcasters found.';
     renderLive();
@@ -536,7 +551,7 @@ $('live-search').oninput = () => {
   clearTimeout(liveSearchTimer);
   liveSearchTimer = setTimeout(() => refreshLive(1), 250);
 };
-for (const id of ['live-new', 'live-content', 'live-women', 'live-sort']) $(id).onchange = () => refreshLive(1);
+for (const id of ['live-new', 'live-content', 'live-women', 'live-sort', 'live-country']) $(id).onchange = () => refreshLive(1);
 $('live-refresh').onclick = () => refreshLive(livePage, true);
 $('live-prev').onclick = () => refreshLive(livePage - 1);
 $('live-next').onclick = () => refreshLive(livePage + 1);
