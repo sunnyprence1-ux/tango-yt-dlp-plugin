@@ -1,0 +1,16 @@
+LICENSE
+README.md
+pyproject.toml
+tango_yt_dlp_plugin.egg-info/PKG-INFO
+tango_yt_dlp_plugin.egg-info/SOURCES.txt
+tango_yt_dlp_plugin.egg-info/dependency_links.txt
+tango_yt_dlp_plugin.egg-info/requires.txt
+tango_yt_dlp_plugin.egg-info/top_level.txt
+tests/test_environment.py
+tests/test_extract.py
+tests/test_relay.py
+tests/test_session.py
+tests/test_urls.py
+yt_dlp_plugins/__init__.py
+yt_dlp_plugins/extractor/__init__.py
+yt_dlp_plugins/extractor/tango.py

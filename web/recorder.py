@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from importlib.util import find_spec
 from datetime import datetime, timezone
+import glob
 import json
 import os
 from pathlib import Path
@@ -98,6 +99,26 @@ class Recorder:
         self.preview_lock = threading.Lock()
         self.preview_slots = threading.BoundedSemaphore(2)
         self.preview_cache = {}
+        self.sweep_orphans()
+
+    def sweep_orphans(self):
+        # Failed recordings leave partial files behind; free them at startup.
+        # Only run when state.json exists, so a lost state never deletes good videos.
+        if not self.state_path.exists():
+            return
+        known = {item.get("file") for item in self.state["recordings"].values()}
+        for path in self.directory.iterdir():
+            if not path.is_file():
+                continue
+            name = path.name
+            partial = name.endswith((".part", ".ytdl", ".fixed.mp4"))
+            if partial or (name.endswith(".mp4") and name not in known):
+                path.unlink(missing_ok=True)
+
+    def discard(self, target):
+        for path in self.directory.glob(glob.escape(target.stem) + ".*"):
+            if path.is_file():
+                path.unlink(missing_ok=True)
 
     def live_catalog(self):
         with self.catalog_lock:
@@ -450,6 +471,7 @@ class Recorder:
                 with self.lock:
                     worker.process = None
                 if not self.finalize(target):
+                    self.discard(target)
                     if not worker.stop.is_set():
                         worker.status = "Waiting" if "not live" in worker.detail else "Retrying"
                         worker.stop.wait(self.interval)
