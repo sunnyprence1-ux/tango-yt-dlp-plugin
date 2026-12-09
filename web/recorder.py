@@ -308,6 +308,8 @@ class Recorder:
             settings = self.settings.copy()
             if settings["mode"] != "mtproto-user":
                 raise ValueError("Save MTProto user mode before signing in.")
+            if not settings["api_id"] or not settings["api_hash"]:
+                raise ValueError("Save your Telegram API ID and API hash before requesting an OTP.")
             step = data.get("step")
             if step == "reset":
                 self.login_pending = None
@@ -882,6 +884,17 @@ def main():
     parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
                         help="Allowed HTTPS origin of an authenticated reverse proxy")
     args = parser.parse_args()
+    legacy_directory = (ROOT / "recordings").resolve()
+    target_directory = args.directory.resolve()
+    if target_directory != legacy_directory and target_directory.exists():
+        # Preserve settings from pre-volume deployments when the mounted
+        # directory is still empty. Never overwrite data already on a volume.
+        has_data = any(target_directory.iterdir())
+        if not has_data and legacy_directory.is_dir():
+            for source in legacy_directory.iterdir():
+                destination = target_directory / source.name
+                if source.is_file():
+                    shutil.copy2(source, destination)
     public_origin = args.public_origin.rstrip("/")
     if public_origin:
         try:
