@@ -141,7 +141,7 @@ async function apiResponse(response) {
 
 async function telegramAction(url, data) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 70000);
   try {
     const response = await fetch('/api/telegram' + url, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -253,7 +253,7 @@ loginForm.onsubmit = async event => {
     loginInput.disabled = false;
     showLoginStep(result.step === 'done' ? 'phone' : result.step);
     loginResult.textContent = {
-      code: 'Code requested. Check your Telegram app or SMS.',
+      code: 'Code sent. Check the verified Telegram service chat first; SMS is only used when Telegram offers it.',
       password: 'Enter your Telegram two-step verification password.',
       done: 'Telegram account signed in.',
     }[result.step];

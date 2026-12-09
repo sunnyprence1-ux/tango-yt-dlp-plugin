@@ -86,6 +86,7 @@ def client_for(settings, session=None):
     return TelegramClient(
         StringSession(settings.get("session", "") if session is None else session),
         int(settings["api_id"]), settings["api_hash"],
+        timeout=30, connection_retries=2, retry_delay=2,
     )
 
 

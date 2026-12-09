@@ -320,7 +320,7 @@ class Recorder:
                 raise ValueError("Start the Telegram login with your phone number.")
             try:
                 result = asyncio.run(asyncio.wait_for(
-                    tg.login(settings, data, self.login_pending), timeout=25,
+                    tg.login(settings, data, self.login_pending), timeout=60,
                 ))
             except ValueError:
                 raise
