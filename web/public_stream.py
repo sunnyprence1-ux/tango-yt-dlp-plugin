@@ -1,11 +1,16 @@
 """Public HLS URLs backed by the Tango extractor's authenticated relay."""
 import re
+import sys
 import threading
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from yt_dlp import YoutubeDL
-
-from yt_dlp_plugins.extractor.tango import ACTIVE_HLS_RELAYS
+# Running `python web/recorder.py` puts web/ on sys.path, not the repo root.
+# Import the plugin before yt_dlp installs its plugin finder, which otherwise
+# rejects the yt_dlp_plugins namespace.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from yt_dlp_plugins.extractor.tango import ACTIVE_HLS_RELAYS  # noqa: E402
+from yt_dlp import YoutubeDL  # noqa: E402
 
 
 class PublicStreamManager:
