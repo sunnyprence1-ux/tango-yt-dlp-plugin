@@ -4,6 +4,7 @@ import sys
 import threading
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 # Running `python web/recorder.py` puts web/ on sys.path, not the repo root.
 # Import the plugin before yt_dlp installs its plugin finder, which otherwise
@@ -11,6 +12,25 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from yt_dlp_plugins.extractor.tango import ACTIVE_HLS_RELAYS  # noqa: E402
 from yt_dlp import YoutubeDL  # noqa: E402
+
+
+class _LoopbackRelay:
+    """Adapter for a relay URL returned by a separately loaded extractor."""
+
+    def __init__(self, master_url):
+        self.master_url = master_url
+        parts = urlsplit(master_url)
+        self.base = f'{parts.scheme}://{parts.netloc}'
+        self.master_path = parts.path + (f'?{parts.query}' if parts.query else '')
+
+    def fetch(self, path):
+        request = Request(self.base + path, headers={'Accept': '*/*'})
+        try:
+            with urlopen(request, timeout=30) as response:
+                return (response.status, response.headers.get('Content-Type') or 'text/plain',
+                        response.read())
+        except Exception as error:  # noqa: BLE001
+            raise RuntimeError(f'Tango relay is unavailable: {error}') from error
 
 
 class PublicStreamManager:
@@ -33,6 +53,12 @@ class PublicStreamManager:
             })
             info = ydl.extract_info(f'https://www.tango.me/@{name}', download=False)
             relay = ACTIVE_HLS_RELAYS.get(info.get('id'))
+            if relay is None:
+                for item in info.get('formats') or []:
+                    candidate = item.get('url') or ''
+                    if urlsplit(candidate).hostname in {'127.0.0.1', 'localhost'}:
+                        relay = _LoopbackRelay(candidate)
+                        break
             if relay is None:
                 ydl.close()
                 raise RuntimeError('Tango did not return a live HLS stream')
