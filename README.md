@@ -105,6 +105,21 @@ default. Keep `telegram.json` private. Before the first dashboard save,
 you can seed Bot API settings with `TELEGRAM_BOT_TOKEN`,
 `TELEGRAM_CHAT_ID`, and `TELEGRAM_TOPIC_ID`.
 
+### Railway persistent storage
+
+Railway's container filesystem is temporary. Attach a Railway Volume to the
+service and set its mount path to `/data`. Then add this service variable:
+
+```text
+TANGO_DATA_DIR=/data
+```
+
+The application stores `state.json`, `telegram.json`, recordings, and the
+Telethon session in that directory. Redeploys and restarts then keep saved
+profiles and Telegram login state. Existing data in the old container cannot
+be recovered automatically, so copy it to the mounted volume before the
+first restart if it contains settings you need.
+
 ## yt-dlp command-line use
 
 From the checkout, point yt-dlp at the directory containing this project.
