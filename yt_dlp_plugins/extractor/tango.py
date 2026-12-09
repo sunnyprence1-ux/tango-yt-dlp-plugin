@@ -366,6 +366,9 @@ def _exempt_loopback_from_proxy(environ=None):
             environ[name] = ','.join(entries + missing)
 
 
+ACTIVE_HLS_RELAYS = {}
+
+
 class TangoHlsRelay:
     """Local HLS relay in front of the tango CDN.
 
@@ -390,7 +393,7 @@ class TangoHlsRelay:
     # lag behind the live edge without serving an empty body.
     PLAYLIST_WINDOW = 45
 
-    def __init__(self, refresher, master_url):
+    def __init__(self, refresher, master_url, relay_key=None):
         self.refresher = refresher
         parts = urllib.parse.urlsplit(master_url)
         # Every upstream request carries the CDN token, and the watch
@@ -409,6 +412,7 @@ class TangoHlsRelay:
         self._windows = {}
         self._state = threading.RLock()
         self._closed = threading.Event()
+        self.relay_key = relay_key
         self._warned_stale = False
         self._warned_ended = False
         self._server = _TangoRelayServer(('127.0.0.1', 0), _TangoRelayHandler)
@@ -418,12 +422,16 @@ class TangoHlsRelay:
                          name='tango-hls-relay').start()
         threading.Thread(target=self._reap, daemon=True,
                          name='tango-hls-relay-reaper').start()
+        if relay_key:
+            ACTIVE_HLS_RELAYS[relay_key] = self
 
     def url(self):
         return f'http://127.0.0.1:{self.port}{self.master_path}'
 
     def close(self):
         self._closed.set()
+        if self.relay_key and ACTIVE_HLS_RELAYS.get(self.relay_key) is self:
+            ACTIVE_HLS_RELAYS.pop(self.relay_key, None)
         try:
             self._server.shutdown()
             self._server.server_close()
@@ -1008,7 +1016,7 @@ class TangoBase(InfoExtractor):
         The relay must keep serving ffmpeg when extraction succeeds, so it is
         only closed here when we are about to leave without returning.
         """
-        relay = TangoHlsRelay(refresher, playlist_url)
+        relay = TangoHlsRelay(refresher, playlist_url, relay_key=video_id)
         try:
             _exempt_loopback_from_proxy()
             formats, subtitles = self._hls_formats(relay.url(), video_id, live=live)

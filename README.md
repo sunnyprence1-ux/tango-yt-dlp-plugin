@@ -452,6 +452,27 @@ recording failing (`test_ends_the_recording_when_the_token_stays_gone`).
   relay from it, so a stall means the proxy is failing the CDN traffic
   itself.
 
+## Public HLS stream URLs
+
+The dashboard now exposes each live broadcaster through the authenticated
+relay. Start the web service on a public interface and use:
+
+```text
+https://your-domain.example/stream/<tango-username>
+```
+
+The endpoint returns an HLS playlist and rewrites variant playlists back
+through the same relay, so the URL can be opened by an HLS player. The
+`.m3u8` suffix is also accepted. For Railway, the service must listen on the
+platform-provided port:
+
+```sh
+python web/recorder.py --host 0.0.0.0 --port "$PORT"
+```
+
+For example, `https://your-railway-domain.up.railway.app/stream/blaizeybby`.
+The username must be live when the URL is first requested.
+
 When you report a problem, a verbose log is useful, but for a copied CDN link
 remove the `token=` and `username=` values first.
 

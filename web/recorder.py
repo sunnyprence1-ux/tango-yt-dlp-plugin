@@ -20,8 +20,10 @@ from uuid import uuid4
 
 if __package__:
     from . import telegram_delivery as tg
+    from .public_stream import PublicStreamManager
 else:
     import telegram_delivery as tg
+    from public_stream import PublicStreamManager
 
 ROOT = Path(__file__).resolve().parents[1]
 TANGO_CERTIFICATE_ERROR = (
@@ -85,7 +87,7 @@ class Recorder:
         self.login_lock = threading.Lock()
         self.closing = False
         self.uploads = {}
-        self.upload_slots = threading.BoundedSemaphore(1)  # one Telegram client at a time: parallel clients on one session cause "wrong session ID"
+        self.upload_slots = threading.BoundedSemaphore(2)
         self.topic_lock = threading.Lock()
         self.catalog_lock = threading.Lock()
         self.catalog_cache = None
@@ -94,7 +96,7 @@ class Recorder:
         self.catalog_first_seen = {}
         self.catalog_version = ""
         self.preview_lock = threading.Lock()
-        self.preview_slots = threading.BoundedSemaphore(1)  # each preview spawns Python + ffmpeg; keep memory low
+        self.preview_slots = threading.BoundedSemaphore(2)
         self.preview_cache = {}
 
     def live_catalog(self):
@@ -706,13 +708,15 @@ class Dashboard(BaseHTTPRequestHandler):
             origins.add(proxy)
         return origins
 
-    def reply(self, status, payload, content_type="application/json", cache="no-store"):
+    def reply(self, status, payload, content_type="application/json", cache="no-store", cors=False):
         body = json.dumps(payload).encode() if content_type == "application/json" else payload
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", "*")
         try:
             self.end_headers()
             self.wfile.write(body)
@@ -720,11 +724,24 @@ class Dashboard(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
+        request = urlsplit(self.path)
+        path = request.path
+        stream = re.fullmatch(r"/stream/([A-Za-z0-9_.-]{1,64})(?:\.m3u8)?(?:/(.*))?", path)
+        if stream:
+            try:
+                name = username(stream[1])
+                subpath = stream[2] or ""
+                if request.query:
+                    subpath += "?" + request.query
+                status, content_type, body = self.server.streams.fetch(name, subpath)
+            except Exception as error:  # noqa: BLE001
+                self.reply(503, {"error": str(error)})
+                return
+            self.reply(status, body, content_type, cache="no-store", cors=True)
+            return
         if not self.request_origins():
             self.send_error(403)
             return
-        request = urlsplit(self.path)
-        path = request.path
         if path == "/":
             self.reply(200, Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/state":
@@ -834,8 +851,8 @@ def interrupt_server(_signal, _frame):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=8787)
-    parser.add_argument("--directory", type=Path, default=Path(os.getenv("TANGO_DATA_DIR") or ROOT / "recordings"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8787")))
+    parser.add_argument("--directory", type=Path, default=ROOT / "recordings")
     parser.add_argument("--interval", type=int, default=30)
     parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
                         help="Allowed HTTPS origin of an authenticated reverse proxy")
@@ -872,6 +889,7 @@ def main():
         recorder = Recorder(args.directory, args.interval)
         with ThreadingHTTPServer((args.host, args.port), Dashboard) as server:
             server.recorder = recorder
+            server.streams = PublicStreamManager()
             server.public_origin = public_origin
             with recorder.lock:
                 for profile in list(recorder.state["profiles"].values()):
@@ -882,7 +900,7 @@ def main():
                         if recording["delivery"] in {"Pending", "Uploading", "Queued"}:
                             recorder.queue_upload(key)
             signal.signal(signal.SIGTERM, interrupt_server)
-            print(f"Tango Recorder · http://127.0.0.1:{server.server_port}", flush=True)
+            print(f"Tango Recorder · http://{args.host}:{server.server_port}", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
