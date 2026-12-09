@@ -870,9 +870,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8787")))
+    default_data_dir = os.getenv("TANGO_DATA_DIR")
+    if not default_data_dir:
+        default_data_dir = "/data" if Path("/data").is_dir() else str(ROOT / "recordings")
     parser.add_argument(
         "--directory", type=Path,
-        default=Path(os.getenv("TANGO_DATA_DIR", str(ROOT / "recordings"))),
+        default=Path(default_data_dir),
         help="Persistent data directory (also configurable with TANGO_DATA_DIR)",
     )
     parser.add_argument("--interval", type=int, default=30)
@@ -922,7 +925,7 @@ def main():
                         if recording["delivery"] in {"Pending", "Uploading", "Queued"}:
                             recorder.queue_upload(key)
             signal.signal(signal.SIGTERM, interrupt_server)
-            print(f"Tango Recorder · http://{args.host}:{server.server_port}", flush=True)
+            print(f"Tango Recorder · http://{args.host}:{server.server_port} · data {recorder.directory}", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
