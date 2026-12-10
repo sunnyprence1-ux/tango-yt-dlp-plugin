@@ -105,6 +105,19 @@ class Recorder:
         self.preview_slots = threading.BoundedSemaphore(1)
         self.preview_cache = {}
         self.sweep_orphans()
+        self.sweep_data_directory()
+
+    def sweep_data_directory(self):
+        # The data directory only holds settings. Recordings now live in
+        # recordings_directory, so video leftovers from older versions that
+        # stored them here are dead weight on the volume.
+        if self.recordings_directory == self.directory:
+            return
+        for path in self.directory.iterdir():
+            if path.is_dir() and path.name.endswith("-telegram"):
+                shutil.rmtree(path, ignore_errors=True)
+            elif path.is_file() and path.name.endswith((".mp4", ".part", ".ytdl", ".jpg")):
+                path.unlink(missing_ok=True)
 
     def sweep_orphans(self):
         # Failed recordings leave partial files behind; free them at startup.
