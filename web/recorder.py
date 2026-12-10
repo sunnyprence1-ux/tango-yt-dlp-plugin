@@ -897,29 +897,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8787")))
-    default_data_dir = os.getenv("TANGO_DATA_DIR")
-    if not default_data_dir:
-        default_data_dir = "/data" if Path("/data").is_dir() else str(ROOT / "recordings")
     parser.add_argument(
         "--directory", type=Path,
-        default=Path(default_data_dir),
-        help="Persistent data directory (also configurable with TANGO_DATA_DIR)",
+        default=ROOT / "recordings",
+        help="Data and recording directory (defaults to recordings/)",
     )
     parser.add_argument("--interval", type=int, default=30)
     parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
                         help="Allowed HTTPS origin of an authenticated reverse proxy")
     args = parser.parse_args()
-    legacy_directory = (ROOT / "recordings").resolve()
-    target_directory = args.directory.resolve()
-    if target_directory != legacy_directory and target_directory.exists():
-        # Preserve settings from pre-volume deployments when the mounted
-        # directory is still empty. Never overwrite data already on a volume.
-        has_data = any(target_directory.iterdir())
-        if not has_data and legacy_directory.is_dir():
-            for source in legacy_directory.iterdir():
-                destination = target_directory / source.name
-                if source.is_file():
-                    shutil.copy2(source, destination)
     public_origin = args.public_origin.rstrip("/")
     if public_origin:
         try:
