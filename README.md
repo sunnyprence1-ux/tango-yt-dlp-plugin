@@ -105,8 +105,10 @@ default. Keep `telegram.json` private. Before the first dashboard save,
 you can seed Bot API settings with `TELEGRAM_BOT_TOKEN`,
 `TELEGRAM_CHAT_ID`, and `TELEGRAM_TOPIC_ID`.
 
-On Railway, the default `recordings/` directory is temporary and is cleared
-when the service is redeployed. To prevent it from filling during a run, set
+On Railway, set `TANGO_DATA_DIR=/data` on a mounted Volume. This stores
+`state.json`, `telegram.json`, profiles, and Telegram sessions persistently.
+Recordings stay in the temporary `recordings/` directory and are cleared when
+the service is redeployed. To prevent it from filling during a run, set
 `TANGO_CLEANUP_SENT=1` or enable
 **Delete local video after confirmed delivery** in Telegram settings. Uploads
 are serialized so only one large Telegram preparation/upload job uses disk at

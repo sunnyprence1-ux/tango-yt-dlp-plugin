@@ -61,9 +61,11 @@ class Worker:
 
 
 class Recorder:
-    def __init__(self, directory, interval):
+    def __init__(self, directory, interval, recordings_directory=None):
         self.directory = directory.resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.recordings_directory = (recordings_directory or self.directory).resolve()
+        self.recordings_directory.mkdir(parents=True, exist_ok=True)
         self.state_path = self.directory / "state.json"
         self.state = (
             json.loads(self.state_path.read_text()) if self.state_path.exists()
@@ -110,7 +112,7 @@ class Recorder:
         if not self.state_path.exists():
             return
         known = {item.get("file") for item in self.state["recordings"].values()}
-        for path in self.directory.iterdir():
+        for path in self.recordings_directory.iterdir():
             if not path.is_file():
                 continue
             name = path.name
@@ -119,7 +121,7 @@ class Recorder:
                 path.unlink(missing_ok=True)
 
     def discard(self, target):
-        for path in self.directory.glob(glob.escape(target.stem) + ".*"):
+        for path in self.recordings_directory.glob(glob.escape(target.stem) + ".*"):
             if path.is_file():
                 path.unlink(missing_ok=True)
 
@@ -443,7 +445,7 @@ class Recorder:
                 recording_id = uuid4().hex
                 created = datetime.now(timezone.utc)
                 filename = f"{name}-{created:%Y%m%d-%H%M%S}-{recording_id[:6]}.mp4"
-                target = self.directory / filename
+                target = self.recordings_directory / filename
                 worker.status, worker.detail = "Checking", ""
                 command = [
                     sys.executable, "-u", "-m", "yt_dlp", "--ignore-config",
@@ -573,7 +575,7 @@ class Recorder:
         settings, stop = job["settings"], job["stop"]
         with self.lock:
             recording = self.state["recordings"][key]
-            path = self.directory / recording["file"]
+            path = self.recordings_directory / recording["file"]
             sent = recording["sent"]
             route = [settings[k] for k in ("chat", "topic", "per_profile", "mode", "cover")]
             if sent and recording.get("route", route) != route:
@@ -582,7 +584,7 @@ class Recorder:
             recording["delivery"] = "Uploading"
             job["progress"] = "Preparing video"
             self.save()
-        parts_dir = self.directory / (key + "-telegram")
+        parts_dir = self.recordings_directory / (key + "-telegram")
         parts = sorted(parts_dir.glob("*.mp4"))
         limit = tg.HTTP_LIMIT if settings["mode"] == "bot" else tg.MTPROTO_LIMIT
         if not parts:
@@ -813,7 +815,7 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         try:
-            stream = (recorder.directory / entry["file"]).open("rb")
+            stream = (recorder.recordings_directory / entry["file"]).open("rb")
         except FileNotFoundError:
             self.send_error(404)
             return
@@ -897,11 +899,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8787")))
-    parser.add_argument(
-        "--directory", type=Path,
-        default=ROOT / "recordings",
-        help="Data and recording directory (defaults to recordings/)",
-    )
+    data_directory = os.getenv("TANGO_DATA_DIR")
+    if not data_directory:
+        data_directory = "/data" if Path("/data").is_dir() else str(ROOT / "recordings")
+    parser.add_argument("--directory", type=Path, default=Path(data_directory),
+                        help="Persistent settings directory")
+    parser.add_argument("--recordings-directory", type=Path,
+                        default=Path(os.getenv("TANGO_RECORDINGS_DIR") or ROOT / "recordings"),
+                        help="Temporary recordings directory")
     parser.add_argument("--interval", type=int, default=30)
     parser.add_argument("--public-origin", default=os.getenv("TANGO_PUBLIC_ORIGIN", ""),
                         help="Allowed HTTPS origin of an authenticated reverse proxy")
@@ -935,7 +940,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error("A recorder is already using this directory.")
-        recorder = Recorder(args.directory, args.interval)
+        recorder = Recorder(args.directory, args.interval, args.recordings_directory)
         with ThreadingHTTPServer((args.host, args.port), Dashboard) as server:
             server.recorder = recorder
             server.streams = PublicStreamManager()
@@ -949,7 +954,7 @@ def main():
                         if recording["delivery"] in {"Pending", "Uploading", "Queued"}:
                             recorder.queue_upload(key)
             signal.signal(signal.SIGTERM, interrupt_server)
-            print(f"Tango Recorder · http://{args.host}:{server.server_port} · data {recorder.directory}", flush=True)
+            print(f"Tango Recorder · http://{args.host}:{server.server_port} · data {recorder.directory} · recordings {recorder.recordings_directory}", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
