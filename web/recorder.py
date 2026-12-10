@@ -77,7 +77,8 @@ class Recorder:
             mode="bot", token=os.getenv("TELEGRAM_BOT_TOKEN", ""),
             chat=os.getenv("TELEGRAM_CHAT_ID", ""), topic=os.getenv("TELEGRAM_TOPIC_ID", ""),
             api_id="", api_hash="", session="", per_profile=False,
-            auto=True, cover=False, caption=False, cleanup=False,
+            auto=True, cover=False, caption=False,
+            cleanup=os.getenv("TANGO_CLEANUP_SENT", "").lower() in {"1", "true", "yes"},
         )
         if self.telegram_path.exists():
             defaults.update(json.loads(self.telegram_path.read_text()))
@@ -88,7 +89,9 @@ class Recorder:
         self.login_lock = threading.Lock()
         self.closing = False
         self.uploads = {}
-        self.upload_slots = threading.BoundedSemaphore(2)
+        # Serialize Telegram preparation/upload jobs to avoid multiple large
+        # split-video working sets filling the persistent volume.
+        self.upload_slots = threading.BoundedSemaphore(1)
         self.topic_lock = threading.Lock()
         self.catalog_lock = threading.Lock()
         self.catalog_cache = None
@@ -97,7 +100,7 @@ class Recorder:
         self.catalog_first_seen = {}
         self.catalog_version = ""
         self.preview_lock = threading.Lock()
-        self.preview_slots = threading.BoundedSemaphore(2)
+        self.preview_slots = threading.BoundedSemaphore(1)
         self.preview_cache = {}
         self.sweep_orphans()
 

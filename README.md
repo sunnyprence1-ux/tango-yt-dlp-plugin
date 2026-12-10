@@ -120,6 +120,12 @@ profiles and Telegram login state. Existing data in the old container cannot
 be recovered automatically, so copy it to the mounted volume before the
 first restart if it contains settings you need.
 
+Recordings are retained by default. To prevent a Railway volume from filling
+after Telegram confirms delivery, set `TANGO_CLEANUP_SENT=1` or enable
+**Delete local video after confirmed delivery** in Telegram settings. Uploads
+are serialized so only one large Telegram preparation/upload job uses disk at
+a time.
+
 ## yt-dlp command-line use
 
 From the checkout, point yt-dlp at the directory containing this project.
