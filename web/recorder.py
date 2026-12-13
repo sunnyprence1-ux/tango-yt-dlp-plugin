@@ -755,6 +755,11 @@ class Dashboard(BaseHTTPRequestHandler):
         origins = set()
         if host in local:
             origins.add(f"http://{host}")
+        # Pterodactyl exposes the service directly on its allocated IP/port.
+        # When no HTTPS proxy origin is configured, accept that host for the
+        # dashboard and same-origin POST requests.
+        if host and not proxy:
+            origins.add(f"http://{host}")
         if proxy and (host in local or host == urlsplit(proxy).netloc):
             origins.add(proxy)
         return origins
