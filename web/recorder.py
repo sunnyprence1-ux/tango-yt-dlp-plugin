@@ -910,8 +910,16 @@ def interrupt_server(_signal, _frame):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default=os.getenv("TANGO_HOST", "127.0.0.1"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8787")))
+    default_host = os.getenv("TANGO_HOST") or (
+        "0.0.0.0" if os.getenv("SERVER_PORT") else "127.0.0.1"
+    )
+    parser.add_argument("--host", default=default_host)
+    parser.add_argument(
+        "--port", type=int,
+        default=int(os.getenv("TANGO_PORT") or os.getenv("PORT")
+                    or os.getenv("SERVER_PORT", "8787")),
+        help="HTTP listening port (TANGO_PORT takes precedence)",
+    )
     data_directory = os.getenv("TANGO_DATA_DIR")
     if not data_directory:
         data_directory = "/data" if Path("/data").is_dir() else str(ROOT / "recordings")

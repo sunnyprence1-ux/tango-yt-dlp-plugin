@@ -114,6 +114,26 @@ the service is redeployed. To prevent it from filling during a run, set
 are serialized so only one large Telegram preparation/upload job uses disk at
 a time.
 
+### Configurable listening port
+
+For Pterodactyl, the server allocation is exposed as `SERVER_PORT`. The app
+automatically binds to `0.0.0.0` and uses that port. Recommended startup:
+
+```sh
+python web/recorder.py --host 0.0.0.0 --port "$SERVER_PORT"
+```
+
+Set `TANGO_PORT` to override the panel variable without changing the start
+command:
+
+```text
+TANGO_PORT=26053
+```
+
+The selected port must also exist as a Pterodactyl server allocation. Changing
+an environment variable alone cannot open a port that the panel has not
+assigned to the server.
+
 ## yt-dlp command-line use
 
 From the checkout, point yt-dlp at the directory containing this project.
