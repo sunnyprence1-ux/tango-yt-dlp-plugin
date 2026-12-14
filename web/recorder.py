@@ -760,6 +760,7 @@ class Dashboard(BaseHTTPRequestHandler):
         # dashboard and same-origin POST requests.
         if host and not proxy:
             origins.add(f"http://{host}")
+            origins.add(f"https://{host}")
         if proxy and (host in local or host == urlsplit(proxy).netloc):
             origins.add(proxy)
         return origins
