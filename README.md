@@ -134,6 +134,26 @@ The selected port must also exist as a Pterodactyl server allocation. Changing
 an environment variable alone cannot open a port that the panel has not
 assigned to the server.
 
+### Uppcoder deployment
+
+Create a Python app on Uppcoder and connect this repository. The top-level
+`app.py` entrypoint starts the dashboard on Uppcoder's `PORT` (8000 when no
+platform port is supplied). In the Uppcoder terminal, install the runtime
+packages and tools with:
+
+```sh
+pixi add yt-dlp telethon certifi ffmpeg curl
+```
+
+Then restart the app. If Uppcoder asks for a start command, use:
+
+```sh
+python app.py
+```
+
+Keep the app private while configuring Telegram. Switch it to Public only
+when the dashboard should be reachable from the internet.
+
 ## yt-dlp command-line use
 
 From the checkout, point yt-dlp at the directory containing this project.
