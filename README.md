@@ -138,11 +138,18 @@ assigned to the server.
 
 Create a Python app on Uppcoder and connect this repository. The top-level
 `app.py` entrypoint starts the dashboard on Uppcoder's `PORT` (8000 when no
-platform port is supplied). In the Uppcoder terminal, install the runtime
-packages and tools with:
+platform port is supplied). In the Uppcoder terminal, install the Python
+packages with pip. This avoids relying on a conda-forge Telethon package,
+which may not be available in the default Uppcoder environment:
 
 ```sh
-pixi add yt-dlp telethon certifi ffmpeg curl
+python -m pip install -r requirements.txt
+```
+
+Install the command-line tools separately:
+
+```sh
+pixi add ffmpeg curl
 ```
 
 Then restart the app. If Uppcoder asks for a start command, use:
