@@ -4,7 +4,7 @@ import sys
 import threading
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 
 # Running `python web/recorder.py` puts web/ on sys.path, not the repo root.
 # Import the plugin before yt_dlp installs its plugin finder, which otherwise
@@ -12,6 +12,8 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from yt_dlp_plugins.extractor.tango import ACTIVE_HLS_RELAYS  # noqa: E402
 from yt_dlp import YoutubeDL  # noqa: E402
+
+_LOOPBACK_OPENER = build_opener(ProxyHandler({}))
 
 
 class _LoopbackRelay:
@@ -26,7 +28,7 @@ class _LoopbackRelay:
     def fetch(self, path):
         request = Request(self.base + path, headers={'Accept': '*/*'})
         try:
-            with urlopen(request, timeout=30) as response:
+            with _LOOPBACK_OPENER.open(request, timeout=30) as response:
                 return (response.status, response.headers.get('Content-Type') or 'text/plain',
                         response.read())
         except Exception as error:  # noqa: BLE001
